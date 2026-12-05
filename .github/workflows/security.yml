@@ -1,9 +1,15 @@
 # Automated security checks for Meridian Expenses.
 #
-# This runs three kinds of check every time: a secret scan, a static
-# code scan, a dependency scan, and our own two hand-written security
-# tests. If any of these fail, the pull request cannot be merged
-# (see branch protection settings in the report).
+# This runs on every pull request, every push to main, and once a week
+# (see the schedule below): a secret scan, a static code scan, a
+# dependency scan, and our own two hand-written security tests.
+#
+# This file on its own only makes the checks RUN - it does not stop a
+# failing check from being merged. That second part is a GitHub
+# repository setting ("Settings -> Branches -> Branch protection rule
+# -> Require status checks to pass before merging", with this
+# workflow's job name ticked), not something you can write in YAML.
+# See the CA2 report, Section 4, for why this distinction matters.
 #
 # Action versions are pinned to a full commit SHA rather than a tag.
 # A tag like @v4 can be moved to point at different code later; a
@@ -54,7 +60,7 @@ jobs:
 
       - name: Code scan (custom Semgrep rules for this codebase)
         run: |
-          pip install semgrep
+          pip install semgrep==1.188.0
           semgrep scan --config .semgrep.yml server.js seed.js --error --metrics off --disable-version-check
 
       - name: Dependency scan (npm audit) - high/critical in runtime deps fails

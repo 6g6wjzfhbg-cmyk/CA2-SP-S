@@ -86,3 +86,23 @@ test('admin can open any claim, e.g. claim 1', async () => {
   expect(res.status).toBe(200);
   expect(res.text).toContain('Claim 1');
 });
+
+test('admin can also open claim 3 and claim 4, not just claim 1', async () => {
+  const agent = await login(adminLogin);
+  const res3 = await agent.get('/claim/3');
+  expect(res3.status).toBe(200);
+  const res4 = await agent.get('/claim/4');
+  expect(res4.status).toBe(200);
+});
+
+test('rsmith (staff) cannot open claim 5, which belongs to admin', async () => {
+  const agent = await login(rsmithLogin);
+  const res = await agent.get('/claim/5');
+  expect(res.status).toBe(403);
+});
+
+test('a claim id that does not exist gives a 404, not a crash or a 200', async () => {
+  const agent = await login(jdoeLogin);
+  const res = await agent.get('/claim/9999');
+  expect(res.status).toBe(404);
+});

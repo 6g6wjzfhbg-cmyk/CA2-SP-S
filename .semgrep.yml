@@ -20,6 +20,8 @@ rules:
       - pattern-either:
           - pattern: db.prepare(`...${$X}...`)
           - pattern: db.exec(`...${$X}...`)
+          - pattern: db.prepare($A + $B)
+          - pattern: db.exec($A + $B)
 
   - id: shell-exec-with-dynamic-input
     languages: [javascript]

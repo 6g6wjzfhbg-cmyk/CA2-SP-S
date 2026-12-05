@@ -19,17 +19,21 @@ const Database = require('better-sqlite3');
 
 const DB_PATH = process.env.APP_DB;
 
-function readRole(username) {
+function readUser(username) {
   const db = new Database(DB_PATH, { readonly: true });
-  const row = db.prepare('SELECT role FROM users WHERE username = ?').get(username);
+  const row = db.prepare('SELECT role, password, name FROM users WHERE username = ?').get(username);
   db.close();
-  return row.role;
+  return row;
 }
 
 describe('field-level authorisation on /profile', () => {
+  // each test re-reads whatever it needs before and after, instead of
+  // sharing one db connection across the file, so the tests do not
+  // depend on running in a particular order.
+
   test('a staff user cannot change their own role by adding a role field', async () => {
-    const roleBefore = readRole('jdoe');
-    expect(roleBefore).toBe('staff'); // sanity check on the seed data
+    const before = readUser('jdoe');
+    expect(before.role).toBe('staff'); // sanity check on the seed data
 
     const agent = request.agent(app);
     await agent.post('/login').type('form').send({ username: 'jdoe', password: 'password1' });
@@ -39,8 +43,21 @@ describe('field-level authorisation on /profile', () => {
     // trusts it anyway.
     await agent.post('/profile').type('form').send({ name: 'Jane Doe', role: 'admin' });
 
-    const roleAfter = readRole('jdoe');
-    expect(roleAfter).toBe('staff');
+    const after = readUser('jdoe');
+    expect(after.role).toBe('staff');
+  });
+
+  test('a staff user cannot overwrite their own password hash through the same form', async () => {
+    // password is just as sensitive as role, and the form has no
+    // password box at all, so this checks a second field the same way.
+    const before = readUser('achen');
+    const agent = request.agent(app);
+    await agent.post('/login').type('form').send({ username: 'achen', password: 'Summer2026' });
+
+    await agent.post('/profile').type('form').send({ name: 'Ada Chen', password: 'not-a-real-hash' });
+
+    const after = readUser('achen');
+    expect(after.password).toBe(before.password); // unchanged bcrypt hash
   });
 
   test('a staff user can still change the field they are allowed to change (name)', async () => {
@@ -48,9 +65,7 @@ describe('field-level authorisation on /profile', () => {
     await agent.post('/login').type('form').send({ username: 'rsmith', password: 'letmein' });
     await agent.post('/profile').type('form').send({ name: 'Robert Smith' });
 
-    const db = new Database(DB_PATH, { readonly: true });
-    const row = db.prepare('SELECT name FROM users WHERE username = ?').get('rsmith');
-    db.close();
-    expect(row.name).toBe('Robert Smith');
+    const after = readUser('rsmith');
+    expect(after.name).toBe('Robert Smith');
   });
 });

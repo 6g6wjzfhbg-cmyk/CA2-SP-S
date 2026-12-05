@@ -1,9 +1,12 @@
 {
   "name": "meridian-expenses-express",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "INTENTIONALLY VULNERABLE teaching artefact — CCT PGDip Cybersecurity, Secure Programming and Scripting CA1. Do not deploy.",
+  "description": "Teaching artefact — CCT PGDip Cybersecurity. The app itself was fixed in CA1; this version (CA2) adds the automated security pipeline, custom tests and CI checks described in the CA2 report. Do not deploy as a real application.",
   "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "seed": "node seed.js",
     "start": "node server.js",
