@@ -1,4 +1,4 @@
-# Meridian Expenses — Node.js / Express
+# Meridian Expenses - Node.js / Express
 
 Issued for **CCT PGDip Cybersecurity**, Secure Programming and Scripting
 
