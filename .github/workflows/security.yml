@@ -55,7 +55,7 @@ jobs:
       - name: Code scan (custom Semgrep rules for this codebase)
         run: |
           pip install semgrep
-          semgrep scan --config .semgrep.yml server.js seed.js --error --metrics off
+          semgrep scan --config .semgrep.yml server.js seed.js --error --metrics off --disable-version-check
 
       - name: Dependency scan (npm audit) - high/critical in runtime deps fails
         run: npm audit --audit-level=high --omit=dev
