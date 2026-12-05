@@ -3,7 +3,7 @@ const Database = require('better-sqlite3');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const file = path.join(__dirname, 'expenses.db');
+const file = process.env.APP_DB || path.join(__dirname, 'expenses.db');
 if (fs.existsSync(file)) fs.unlinkSync(file);
 const db = new Database(file);
 db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password TEXT, name TEXT, role TEXT);

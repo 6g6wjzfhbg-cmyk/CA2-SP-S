@@ -17,7 +17,8 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const app = express();
-const db = new Database(path.join(__dirname, 'expenses.db'));
+const dbPath = process.env.APP_DB || path.join(__dirname, 'expenses.db');
+const db = new Database(dbPath);
 const JWT_SECRET = 'meridian-dev-key';
 
 app.set('view engine', 'ejs');
@@ -107,5 +108,12 @@ app.get('/go', (req, res) => res.redirect(req.query.next || '/'));
 app.get('/debug/config', (req, res) =>
   res.json({ jwtSecret: JWT_SECRET, db: path.join(__dirname, 'expenses.db'), node: process.version }));
 
-app.listen(3000, '127.0.0.1', () =>
-  console.log('Meridian Expenses (vulnerable) on http://127.0.0.1:3000'));
+// Only start listening when this file is run directly (node server.js).
+// When a test file does require('../../server'), we just want the app
+// object back so supertest can drive it without a real port being used.
+if (require.main === module) {
+  app.listen(3000, '127.0.0.1', () =>
+    console.log('Meridian Expenses (vulnerable) on http://127.0.0.1:3000'));
+}
+
+module.exports = app;
