@@ -1,0 +1,75 @@
+# Custom Semgrep rules written for Meridian Expenses specifically.
+#
+# We could not reach the public Semgrep rule registry from this sandbox
+# (semgrep.dev is outside the network's allow-list), so instead of a
+# generic ruleset we wrote the rules ourselves, aimed at the exact
+# patterns this codebase's own CA1 findings showed us. This is also
+# a better fit for the brief, which asks for a rule specific to our
+# own code, not a generic one.
+
+rules:
+  - id: sql-built-by-string-concatenation
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      A SQL statement is being built with string interpolation/concatenation
+      instead of a ? placeholder passed to .get()/.run()/.all(). This is
+      exactly how CA1 Finding 1 (SQL injection in the login query) worked.
+      Use a parameterised query instead.
+    patterns:
+      - pattern-either:
+          - pattern: db.prepare(`...${$X}...`)
+          - pattern: db.exec(`...${$X}...`)
+
+  - id: shell-exec-with-dynamic-input
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      child_process.exec() is being called with a template string built
+      from a variable. This is exactly how CA1 Finding 5 (OS command
+      injection in /export) worked. Avoid the shell entirely: read the
+      data you need directly, or use execFile() with a fixed argument
+      list instead of one interpolated string.
+    patterns:
+      - pattern: exec(`...${$X}...`, ...)
+
+  - id: route-missing-login-check
+    languages: [javascript]
+    severity: WARNING
+    message: >
+      This route handler does not appear to call currentUser(req)
+      anywhere in its body. Every route that reads or changes claim or
+      user data should check who is logged in before doing so - this is
+      how CA1 Finding 3 (missing authorisation on /admin/users and
+      /export) was missed by a generic scanner. This rule is a WARNING,
+      not an ERROR, because some routes (the login page itself, /go)
+      legitimately have no user to check; a human still has to look at
+      each hit.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              app.get($ROUTE, ($REQ, $RES) => {
+                ...
+              })
+          - pattern: |
+              app.post($ROUTE, ($REQ, $RES) => {
+                ...
+              })
+      - pattern-not-inside: |
+          app.get($ROUTE, ($REQ, $RES) => {
+            ...
+            currentUser($REQ)
+            ...
+          })
+      - pattern-not-inside: |
+          app.post($ROUTE, ($REQ, $RES) => {
+            ...
+            currentUser($REQ)
+            ...
+          })
+      - metavariable-pattern:
+          metavariable: $ROUTE
+          patterns:
+            - pattern-not: "'/login'"
+            - pattern-not: "'/logout'"
+            - pattern-not: "'/go'"
