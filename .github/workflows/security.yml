@@ -80,7 +80,11 @@ jobs:
 
       - name: Our own security tests (access control + mass assignment)
         env:
-          JWT_SECRET: ${{ secrets.TEST_JWT_SECRET }}
+          # This only signs JWTs for the throwaway database this step
+          # creates and destroys inside the one CI run; it never touches
+          # a real deployment, so it does not need to be a GitHub
+          # repository secret - a plain value here is fine.
+          JWT_SECRET: ci-test-run-only-value
           APP_DB: ./test-expenses.db
         run: |
           node seed.js
