@@ -2,7 +2,7 @@
 
 Issued for **CCT PGDip Cybersecurity (Sep 2026 intake)**, Secure Programming and Scripting
 
-> ## This application is deliberately insecure
+> This application is deliberately insecure
 > It is a teaching artefact. It contains multiple serious, exploitable security
 > defects **on purpose**. Do not deploy it, do not put it on a public network,
 > and do not reuse any of this code in real work.
@@ -10,14 +10,12 @@ Issued for **CCT PGDip Cybersecurity (Sep 2026 intake)**, Secure Programming and
 > It binds to **127.0.0.1 only**. Keep it that way.
 >
 > All data in it is fabricated. No real person, account or payment appears here.
-
-## What it is
-
+ What it is
 A small staff expense-claim portal: staff sign in, submit claims, view their own
 claims and download receipts. Finance and admin roles exist. It is about the size
 of a real internal tool that nobody security-reviewed.
 
-## Running it
+Running it
 
 ```
 npm install
@@ -34,9 +32,8 @@ Sample accounts (the passwords are weak on purpose):
 | `achen` | `Summer2026` | finance |
 | `admin` | `admin` | admin |
 
-## Your task
 
-The brief is the authority — this file only tells you how to run the thing. In
+this file only tells you how to run the thing. In
 summary you must identify **at least six distinct security vulnerabilities**,
 demonstrate each one, classify it, assess its impact, and fix it.
 
@@ -44,8 +41,7 @@ Two things students routinely lose marks on:
 
 - **Six distinct vulnerabilities, not six instances of one.** Three injectable
   parameters in the same query pattern is one vulnerability found three times.
-- **A proof-of-concept is required.** "This looks vulnerable to X" scores far
-  below a request, a response and a screenshot showing X actually happening.
+- **A proof-of-concept is required.**
 
 ## Rules of engagement
 
