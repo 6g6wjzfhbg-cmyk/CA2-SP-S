@@ -24,10 +24,20 @@
 # runners - its Node 20 runtime was retired, and separately it called
 # an old @actions/artifact API that no longer exists. A pin protects
 # against a tag being silently repointed; it does not protect against
-# the pinned code itself going stale. The actions below are now pinned
-# to current releases (checkout v6, setup-node v5, gitleaks-action
-# v3), which is itself the lesson: a pinned action still needs
-# revisiting occasionally, not just pinning once and forgetting it.
+# the pinned code itself going stale. checkout and setup-node below are
+# pinned to their current releases (v6, v5) for the same reason.
+#
+# The secret-scanning step does not use the gitleaks-action wrapper at
+# all, for a second, related reason found on a later real run: the
+# wrapper computes which commit range to scan from the push event, and
+# on a repository whose history was just rewritten (a force-push to a
+# fresh root commit) that computation fails outright - "ambiguous
+# argument <root>^..<head>: unknown revision", because the root commit
+# has no parent for ^ to mean anything. That is not a secret-detection
+# result, it is the wrapper's own range-guessing breaking. Calling the
+# gitleaks binary directly with --source . avoids the whole class of
+# problem: it scans the full repository it was given, with no commit
+# range to compute and nothing that depends on push-event shape.
 
 name: security
 
@@ -63,9 +73,11 @@ jobs:
         run: npm ci
 
       - name: Secret scan (Gitleaks) - any finding fails the build
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks detect --source . --no-banner -v
+          rm -f gitleaks gitleaks.tar.gz
 
       - name: Code scan (ESLint) - rules set to "error" fail, "warn" only reports
         run: npx eslint server.js seed.js tests/
