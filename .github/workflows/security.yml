@@ -1,0 +1,69 @@
+# Automated security checks for Meridian Expenses.
+#
+# This runs three kinds of check every time: a secret scan, a static
+# code scan, a dependency scan, and our own two hand-written security
+# tests. If any of these fail, the pull request cannot be merged
+# (see branch protection settings in the report).
+#
+# Action versions are pinned to a full commit SHA rather than a tag.
+# A tag like @v4 can be moved to point at different code later; a
+# commit SHA cannot. This matters because of what happened to the
+# tj-actions/changed-files action in March 2025 (CVE-2025-30066) -
+# see the CA2 report for the full story.
+
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Every Monday morning. New advisories get published against code
+    # that has not changed, so a pull-request-only pipeline would never
+    # notice them; this weekly run catches those.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+        with:
+          fetch-depth: 0 # gitleaks needs the full history, not just the last commit
+
+      - name: Set up Node
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exactly what the lock file says
+        run: npm ci
+
+      - name: Secret scan (Gitleaks) - any finding fails the build
+        uses: gitleaks/gitleaks-action@f19e05d966f1890683f5960ff182f6d5a82e2e90 # v2.3.5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Code scan (ESLint) - rules set to "error" fail, "warn" only reports
+        run: npx eslint server.js seed.js tests/
+
+      - name: Code scan (custom Semgrep rules for this codebase)
+        run: |
+          pip install semgrep
+          semgrep scan --config .semgrep.yml server.js seed.js --error --metrics off
+
+      - name: Dependency scan (npm audit) - high/critical in runtime deps fails
+        run: npm audit --audit-level=high --omit=dev
+
+      - name: Our own security tests (access control + mass assignment)
+        env:
+          JWT_SECRET: ${{ secrets.TEST_JWT_SECRET }}
+          APP_DB: ./test-expenses.db
+        run: |
+          node seed.js
+          npx jest tests/security --runInBand
