@@ -1,8 +1,8 @@
 # Meridian Expenses — Node.js / Express
 
-Issued for **CCT PGDip Cybersecurity (Sep 2026 intake)**, Secure Programming and Scripting, **CA1 (40%)**.
+Issued for **CCT PGDip Cybersecurity (Sep 2026 intake)**, Secure Programming and Scripting
 
-> ## ⚠️ This application is deliberately insecure
+> ## This application is deliberately insecure
 > It is a teaching artefact. It contains multiple serious, exploitable security
 > defects **on purpose**. Do not deploy it, do not put it on a public network,
 > and do not reuse any of this code in real work.
@@ -49,13 +49,8 @@ Two things students routinely lose marks on:
 
 ## Rules of engagement
 
-Test **only** this application, **only** on your own machine, **only** on
+Test only this application, only on your own machine, only on
 localhost. Nothing here authorises you to test any CCT system, any third-party
 site, or anything else. Doing so is a disciplinary matter and, under the Criminal
 Justice (Offences Relating to Information Systems) Act 2017, potentially a
 criminal one.
-
-## Declaring AI use
-
-The AI Fluency declaration table in the brief is compulsory. Using a tool to help
-find or explain a vulnerability is permitted; not declaring it is not.
