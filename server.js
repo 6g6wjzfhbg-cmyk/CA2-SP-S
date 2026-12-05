@@ -1,6 +1,6 @@
 /*
- * Meridian Expenses — staff expense portal (Express edition).
- * FIXED VERSION — see CA1 report for what changed and why.
+ * Meridian Expenses - staff expense portal
+ * FIXED VERSION cahnges based on CA1 feedback
  */
 const express = require('express');
 const cookieParser = require('cookie-parser');
