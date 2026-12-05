@@ -1,73 +1,88 @@
-/*
- * Custom security test 1: horizontal access control on claim detail.
- *
- * This checks the POLICY, not the code: nobody except the claim's own
- * owner (or finance/admin staff, who are allowed to review claims) should
- * be able to open someone else's expense claim. Generic scanners like
- * ESLint or Semgrep cannot know this rule - it only exists in our heads,
- * so it has to be checked by a test we write ourselves.
- *
- * Known data from seed.js (do not change the seed data without updating
- * this table):
- *   claim 1 and 2 belong to jdoe   (user id 1, role staff)
- *   claim 3          belongs to rsmith (user id 2, role staff)
- *   claim 4          belongs to achen  (user id 3, role finance)
- *   claim 5          belongs to admin  (user id 4, role admin)
- */
+// Security test: can one person see another person's expense claim?
+//
+// This is testing OUR rule, not the code. The rule is: you can only open
+// a claim if it is yours, or if you are finance/admin staff. ESLint and
+// Semgrep cannot check this because they do not know whose claim is
+// whose - that only exists in the seed data and in our heads. So this
+// has to be a test we write by hand.
+//
+// Who owns what (from seed.js, do not change the seed data without
+// changing the numbers below too):
+//   claim 1 and claim 2 belong to jdoe   (staff)
+//   claim 3             belongs to rsmith (staff)
+//   claim 4             belongs to achen  (finance)
+//   claim 5             belongs to admin  (admin)
+
 const request = require('supertest');
 const app = require('../../server');
 
-// These are the seeded test accounts from seed.js. Not real passwords.
-const USERS = {
-  jdoe: { username: 'jdoe', password: 'password1' },
-  rsmith: { username: 'rsmith', password: 'letmein' },
-  achen: { username: 'achen', password: 'Summer2026' },
-  admin: { username: 'admin', password: 'admin' },
-};
+// test accounts and passwords from seed.js. not real passwords, this is
+// a teaching app running on localhost only.
+const jdoeLogin = { username: 'jdoe', password: 'password1' };
+const rsmithLogin = { username: 'rsmith', password: 'letmein' };
+const achenLogin = { username: 'achen', password: 'Summer2026' };
+const adminLogin = { username: 'admin', password: 'admin' };
 
-// Logs a test user in and gives back an agent that keeps the login
-// cookie for every request made with it. "anon" means no login at all.
-async function loginAs(who) {
+// logs in and gives back an "agent" so the login cookie is remembered
+// for the next request. if you don't use an agent, supertest forgets
+// you logged in between requests.
+async function login(creds) {
   const agent = request.agent(app);
-  if (who === 'anon') {
-    return agent;
-  }
-  await agent.post('/login').type('form').send(USERS[who]);
+  await agent.post('/login').type('form').send(creds);
   return agent;
 }
 
-// The policy, written down as data: who is asking, which claim, and
-// what SHOULD happen. This is written from the access-control rule we
-// want ("own it, or be finance/admin"), not from whatever the code
-// currently does.
-const POLICY = [
-  { who: 'anon', claim: 1, expectedStatus: 302, note: 'not logged in at all' },
-  { who: 'rsmith', claim: 1, expectedStatus: 403, note: "rsmith does not own jdoe's claim 1" },
-  { who: 'jdoe', claim: 1, expectedStatus: 200, note: 'jdoe owns claim 1' },
-  { who: 'rsmith', claim: 3, expectedStatus: 200, note: 'rsmith owns claim 3' },
-  { who: 'jdoe', claim: 4, expectedStatus: 403, note: "jdoe does not own achen's claim 4" },
-  { who: 'achen', claim: 4, expectedStatus: 200, note: 'achen (finance) may review claim 4' },
-  { who: 'achen', claim: 1, expectedStatus: 200, note: "achen (finance) may also review jdoe's claim" },
-  { who: 'admin', claim: 1, expectedStatus: 200, note: 'admin may review any claim' },
-];
+test('someone who is not logged in gets redirected, not shown a claim', async () => {
+  const agent = request.agent(app); // no login at all
+  const res = await agent.get('/claim/1');
+  expect(res.status).toBe(302); // redirect to login page
+});
 
-describe('horizontal access control on /claim/:id', () => {
-  POLICY.forEach(function (row) {
-    const testName = row.who + ' requesting claim ' + row.claim + ' -> expect ' + row.expectedStatus + ' (' + row.note + ')';
+test('rsmith cannot open claim 1, which belongs to jdoe', async () => {
+  const agent = await login(rsmithLogin);
+  const res = await agent.get('/claim/1');
+  expect(res.status).toBe(403);
+});
 
-    test(testName, async () => {
-      const agent = await loginAs(row.who);
-      const res = await agent.get('/claim/' + row.claim);
+test('jdoe can open claim 1, which is their own claim', async () => {
+  const agent = await login(jdoeLogin);
+  const res = await agent.get('/claim/1');
+  expect(res.status).toBe(200);
+  // a 200 status alone isn't proof - the page could be a 200 "something
+  // went wrong" page. check the claim number is actually on the page.
+  expect(res.text).toContain('Claim 1');
+});
 
-      expect(res.status).toBe(row.expectedStatus);
+test('rsmith can open claim 3, which is their own claim', async () => {
+  const agent = await login(rsmithLogin);
+  const res = await agent.get('/claim/3');
+  expect(res.status).toBe(200);
+  expect(res.text).toContain('Claim 3');
+});
 
-      // A status-only check can be fooled by a page that returns 200 but
-      // shows an error message instead of real data. So when we expect
-      // success, we also check that the page really is showing that
-      // claim number, not just that something came back with a 200.
-      if (row.expectedStatus === 200) {
-        expect(res.text).toContain('Claim ' + row.claim);
-      }
-    });
-  });
+test('jdoe cannot open claim 4, which belongs to achen', async () => {
+  const agent = await login(jdoeLogin);
+  const res = await agent.get('/claim/4');
+  expect(res.status).toBe(403);
+});
+
+test('achen (finance) can open claim 4, their own claim', async () => {
+  const agent = await login(achenLogin);
+  const res = await agent.get('/claim/4');
+  expect(res.status).toBe(200);
+  expect(res.text).toContain('Claim 4');
+});
+
+test('achen (finance) can also open jdoe\'s claim 1, because finance review claims', async () => {
+  const agent = await login(achenLogin);
+  const res = await agent.get('/claim/1');
+  expect(res.status).toBe(200);
+  expect(res.text).toContain('Claim 1');
+});
+
+test('admin can open any claim, e.g. claim 1', async () => {
+  const agent = await login(adminLogin);
+  const res = await agent.get('/claim/1');
+  expect(res.status).toBe(200);
+  expect(res.text).toContain('Claim 1');
 });
